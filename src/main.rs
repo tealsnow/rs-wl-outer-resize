@@ -1,6 +1,12 @@
+#![warn(clippy::pedantic)]
+#![allow(clippy::cast_possible_wrap)]
+#![allow(clippy::uninlined_format_args)]
+
+use std::num::NonZero;
+
 use calloop::{EventLoop, LoopSignal};
 use calloop_wayland_source::WaylandSource;
-use log::*;
+use log::{debug, info, trace, warn};
 use smithay_client_toolkit::{
     compositor::{CompositorHandler, CompositorState},
     delegate_compositor, delegate_output, delegate_pointer, delegate_registry, delegate_seat,
@@ -112,7 +118,9 @@ impl AppState {
         );
 
         let wl_surface = window.wl_surface();
-        buffer.attach_to(wl_surface).expect("Failed to attach buffer");
+        buffer
+            .attach_to(wl_surface)
+            .expect("Failed to attach buffer");
         wl_surface.damage_buffer(0, 0, buf_width as i32, buf_height as i32);
         wl_surface.commit();
     }
@@ -120,8 +128,8 @@ impl AppState {
 
 // Helper to calculate which edge was clicked based on the pointer coordinates
 fn determine_resize_edge(x: f64, y: f64, width: u32, height: u32, margin: f64) -> ResizeEdge {
-    let buf_w = width as f64 + margin * 2.0;
-    let buf_h = height as f64 + margin * 2.0;
+    let buf_w = f64::from(width) + margin * 2.0;
+    let buf_h = f64::from(height) + margin * 2.0;
 
     let is_left = x < margin;
     let is_right = x > buf_w - margin;
@@ -171,16 +179,8 @@ impl WindowHandler for AppState {
         configure: WindowConfigure,
         serial: u32,
     ) {
-        let new_w = configure
-            .new_size
-            .0
-            .map(|w| w.get())
-            .unwrap_or(LOGICAL_WIDTH);
-        let new_h = configure
-            .new_size
-            .1
-            .map(|h| h.get())
-            .unwrap_or(LOGICAL_HEIGHT);
+        let new_w = configure.new_size.0.map_or(LOGICAL_WIDTH, NonZero::get);
+        let new_h = configure.new_size.1.map_or(LOGICAL_HEIGHT, NonZero::get);
 
         if new_w != self.width || new_h != self.height {
             info!(
@@ -220,7 +220,10 @@ impl SeatHandler for AppState {
         seat: wl_seat::WlSeat,
         capability: Capability,
     ) {
-        info!("new_capability: seat={:?} capability={:?}", seat, capability);
+        info!(
+            "new_capability: seat={:?} capability={:?}",
+            seat, capability
+        );
 
         // Store the seat reference when we see pointer capability.
         // new_seat is NOT called for seats discovered during initial
@@ -248,11 +251,11 @@ impl SeatHandler for AppState {
         capability: Capability,
     ) {
         info!("remove_capability: capability={:?}", capability);
-        if capability == Capability::Pointer {
-            if let Some(pointer) = self.pointer.take() {
-                info!("remove_capability: releasing pointer");
-                pointer.release();
-            }
+        if capability == Capability::Pointer
+            && let Some(pointer) = self.pointer.take()
+        {
+            info!("remove_capability: releasing pointer");
+            pointer.release();
         }
     }
 
@@ -264,6 +267,8 @@ impl SeatHandler for AppState {
         }
     }
 }
+
+const LEFT_MOUSE_BUTTON: u32 = 272;
 
 impl PointerHandler for AppState {
     fn pointer_frame(
@@ -292,10 +297,10 @@ impl PointerHandler for AppState {
                         button, serial, event.position
                     );
 
-                    if button == 272 {
+                    if button == LEFT_MOUSE_BUTTON {
                         let (x, y) = self.pointer_pos;
                         let edge =
-                            determine_resize_edge(x, y, self.width, self.height, MARGIN as f64);
+                            determine_resize_edge(x, y, self.width, self.height, f64::from(MARGIN));
 
                         debug!(
                             "resize check: pos=({:.1}, {:.1}) width={} height={} -> edge={:?}",
@@ -322,7 +327,7 @@ impl PointerHandler for AppState {
                 PointerEventKind::Release { button, .. } => {
                     trace!("pointer_release: button={}", button);
                 }
-                _ => {}
+                PointerEventKind::Axis { .. } => {}
             }
         }
     }
