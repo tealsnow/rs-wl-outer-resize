@@ -110,6 +110,9 @@ impl AppState {
             }
         }
 
+        // here is the main event:
+        // we tell that the geometry is the buffer size (width and height) less MARGIN*2
+        // and offset by MARGIN (x and y)
         window.xdg_surface().set_window_geometry(
             MARGIN as i32,
             MARGIN as i32,
@@ -321,6 +324,16 @@ impl PointerHandler for AppState {
                                     self.seat.is_some()
                                 );
                             }
+                        } else {
+                            // The pointer was not on the edge but in bounds. We can offset it depending on how the toolkit wants to handle it:
+
+                            let offset_x = x - f64::from(MARGIN);
+                            let offset_y = y - f64::from(MARGIN);
+
+                            info!(
+                                "click in bounds corrected: pos=({:.1}, {:.1})",
+                                offset_x, offset_y
+                            );
                         }
                     }
                 }
@@ -409,7 +422,7 @@ delegate_pointer!(AppState);
 
 fn main() {
     env_logger::builder()
-        .filter_level(log::LevelFilter::Info)
+        .filter_level(log::LevelFilter::Debug)
         .parse_default_env()
         .init();
     info!("Starting Wayland outer resize inset demo");
