@@ -1,0 +1,13 @@
+[package]
+name = "rs-wl-outer-resize"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+env_logger = "0.11"
+log = "0.4"
+wayland-client = "0.31.2"
+wayland-protocols = { version = "0.32", features = ["client"] }
+smithay-client-toolkit = "0.19.2"
+calloop = "0.13.0"
+calloop-wayland-source = "0.3.0"
